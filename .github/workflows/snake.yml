@@ -23,6 +23,7 @@ jobs:
             dist/snake-dark.svg?palette=github-dark&color_snake=#D9A441&color_dots=#161616,#3a2c12,#6b5124,#a37a32,#d9a441
 
       - name: Draw the activity graph and trophies
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_USER: ${{ github.repository_owner }}
@@ -34,6 +35,7 @@ jobs:
           import json
           import os
           import sys
+          import urllib.error
           import urllib.request
 
           USER = os.environ.get("GH_USER", "Emanuel17138")
@@ -44,12 +46,9 @@ jobs:
 
           QUERY = """query($login:String!){user(login:$login){
             contributionsCollection{
-              totalCommitContributions totalPullRequestContributions totalIssueContributions
-              totalPullRequestReviewContributions restrictedContributionsCount
-              totalRepositoriesWithContributedCommits
-              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}
-            repositoriesContributedTo(first:1, contributionTypes:[COMMIT,PULL_REQUEST,REPOSITORY]){totalCount}
-            followers{totalCount}}}"""
+              totalCommitContributions totalPullRequestContributions
+              restrictedContributionsCount totalRepositoriesWithContributedCommits
+              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
 
 
           def fetch():
@@ -58,11 +57,19 @@ jobs:
               req = urllib.request.Request(
                   "https://api.github.com/graphql",
                   data=json.dumps({"query": QUERY, "variables": {"login": USER}}).encode(),
-                  headers={"Authorization": f"bearer {os.environ['GITHUB_TOKEN']}", "Content-Type": "application/json"})
-              data = json.load(urllib.request.urlopen(req))
-              if "errors" in data:
-                  raise SystemExit(data["errors"])
-              return data["data"]["user"]
+                  headers={"Authorization": f"bearer {os.environ['GITHUB_TOKEN']}", "Content-Type": "application/json",
+                           "User-Agent": "profile-assets"})
+              try:
+                  data = json.load(urllib.request.urlopen(req))
+              except urllib.error.HTTPError as e:
+                  print("GraphQL HTTP error:", e.code, e.read().decode()[:500])
+                  raise
+              if data.get("errors"):
+                  print("GraphQL errors:", json.dumps(data["errors"])[:800])
+              user = (data.get("data") or {}).get("user")
+              if not user or not user.get("contributionsCollection"):
+                  raise SystemExit("No contribution data returned")
+              return user
 
 
           def streaks(days):
@@ -184,13 +191,14 @@ jobs:
           def main():
               u = fetch()
               c = u["contributionsCollection"]
+              g = lambda k: c.get(k) or 0
               days = [d for w in c["contributionCalendar"]["weeks"] for d in w["contributionDays"]]
               best, cur = streaks(days)
               stats = {
                   "total": c["contributionCalendar"]["totalContributions"],
-                  "commits": c["totalCommitContributions"] + c["restrictedContributionsCount"],
-                  "prs": c["totalPullRequestContributions"],
-                  "repos": max(c["totalRepositoriesWithContributedCommits"], u["repositoriesContributedTo"]["totalCount"]),
+                  "commits": g("totalCommitContributions") + g("restrictedContributionsCount"),
+                  "prs": g("totalPullRequestContributions"),
+                  "repos": g("totalRepositoriesWithContributedCommits"),
                   "best": best,
                   "cur": cur,
               }
