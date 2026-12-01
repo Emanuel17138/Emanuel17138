@@ -33,7 +33,7 @@
 - 🎧 **Listening to:**
 
 <!-- SPOTIFY: open https://spotify-github-profile.kittinanx.com/api/login , log in, and replace YOUR_SPOTIFY_UID below with the uid it gives you -->
-<img src="https://spotify-github-profile.kittinanx.com/api/view?uid=YOUR_SPOTIFY_UID&cover_image=true&theme=default&show_offline=true&background_color=0d0d0d&bar_color=D9A441&bar_color_cover=false" alt="Spotify now playing"/>
+<img src="https://spotify-github-profile.kittinanx.com/api/view?uid=lljqzo5222gxtow9yybsa671z&cover_image=true&theme=default&show_offline=false&background_color=121212&interchange=false&profanity=false&hide_remaster=false"/>
 
 <br clear="right"/>
 
